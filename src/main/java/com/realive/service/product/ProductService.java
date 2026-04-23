@@ -97,5 +97,13 @@ public interface ProductService {
      */
     GenerateProductDescriptionResponseDTO generateDescription(GenerateProductDescriptionRequestDTO request);
 
+    /**
+     * 에러 수정
+     * Seller ID로 판매자 공개 정보 조회 메서드 추가
+     * @param sellerId 
+     * @return 
+     */
+    Optional<SellerPublicResponseDTO> getPublicSellerInfoBySellerId(Long sellerId);
+
 
 }

@@ -508,65 +508,35 @@ public class ProductServiceImpl implements ProductService {
                         .map(Seller::getId);     // Seller 객체에서 ID를 가져옴
         }
 
-        // productId로 sellerId를 검색한 다음 id로 sellerInfo 조회
+        // 중복 코드 삭제
+
+        // -- 수정 --
+
+        @Override
+        @Transactional(readOnly = true)
+        public Optional<SellerPublicResponseDTO> getPublicSellerInfoByProductId(Long productId) {
+                log.info("상품 ID {} 에 대한 판매자 공개 정보를 조회합니다.", productId);
+
+                return getSellerIdByProductId(productId)
+                        .flatMap(this::getPublicSellerInfoBySellerId); // 이미 구현된 메서드 재사용
+        }
+
+
         @Override
         @Transactional(readOnly = true)
         public Optional<SellerPublicResponseDTO> getPublicSellerInfoBySellerId(Long sellerId) {
-                log.info("판매자 ID {} 에 대한 공개 판매자 정보를 가져옵니다.", sellerId);
 
-                // 1. 판매자 조회
                 Optional<Seller> sellerOptional = sellerRepository.findById(sellerId);
 
-                if (sellerOptional.isEmpty()) {
-                        log.warn("판매자 ID {} 를 찾을 수 없습니다.", sellerId);
-                        return Optional.empty();
-                }
-
-                Seller seller = sellerOptional.get();
-
-                // 2. 리뷰 통계 조회
-                Double averageRating = sellerReviewRepository.getAverageRatingBySellerId(sellerId);
-                Long totalReviews = sellerReviewRepository.countReviewsBySellerId(sellerId);
-
-                double finalAvg = (averageRating != null) ? averageRating : 0.0;
-                long finalCount = (totalReviews != null) ? totalReviews : 0L;
-
-                // 3. DTO 변환
-                return Optional.of(SellerPublicResponseDTO.builder()
-                        .id(seller.getId())
-                        .name(seller.getName())
-                        // .profileImageUrl(seller.getProfileImageUrl()) // 필요 시 활성화
-                        // .isApproved(seller.isApproved())               // 필요 시 활성화
-                        .averageRating(finalAvg)
-                        .totalReviews(finalCount)
-                        .createdAt(seller.getCreatedAt())
-                        .contactNumber(seller.getPhone())
-                        .businessNumber(seller.getBusinessNumber())
-                        .build());
-        }
-
-    @Override
-    @Transactional(readOnly = true)
-    public Optional<SellerPublicResponseDTO> getPublicSellerInfoByProductId(Long productId) {
-        log.info("상품 ID {} 에 대한 판매자 공개 정보를 조회합니다.", productId);
-
-        return getSellerIdByProductId(productId)
-                .flatMap(this::getPublicSellerInfoBySellerId); // 이미 구현된 메서드 재사용
-    }
-
-
-
-                // 판매자가 존재하면 Seller 엔티티를 SellerPublicResponseDTO로 변환하여 반환
                 return sellerOptional.map(seller -> {
                         log.info("판매자 ID {} 에 대한 공개 판매자 정보를 성공적으로 가져왔습니다.", seller.getId());
 
-                        // 3. SellerReviewRepository를 사용하여 해당 판매자의 리뷰 정보 집계
-                        // sellerReviewRepository에 정의된 메서드 활용
+                        // 리뷰 집계
                         Double averageRating = sellerReviewRepository.getAverageRatingBySellerId(sellerId);
                         Long totalReviews = sellerReviewRepository.countReviewsBySellerId(sellerId);
                         log.info("totalReviews: {}", totalReviews);
 
-                        // null 처리: 리뷰가 없을 경우 getAverageRatingBySellerId는 null을 반환할 수 있으므로 0.0으로 처리
+                        // null 처리
                         double finalAverageRating = (averageRating != null) ? averageRating : 0.0;
                         long finalTotalReviews = (totalReviews != null) ? totalReviews : 0L;
 
@@ -583,6 +553,7 @@ public class ProductServiceImpl implements ProductService {
                                 .build();
                 });
         }
+
 
         @Override
         public GenerateProductDescriptionResponseDTO generateDescription(GenerateProductDescriptionRequestDTO request) {
@@ -615,15 +586,16 @@ public class ProductServiceImpl implements ProductService {
                 }
         }
 
+
         private String buildPrompt(GenerateProductDescriptionRequestDTO request) {
                 return String.format("""
-        아래 정보를 참고하여 소비자에게 어필할 수 있는 상품 설명을 작성해주세요.
+                        아래 정보를 참고하여 소비자에게 어필할 수 있는 상품 설명을 작성해주세요.
 
-        - 상품명: %s
-        - 카테고리: %s
-        - 표현 톤: %s
-        - 기능 및 특징: %s
-        """,
+                        - 상품명: %s
+                        - 카테고리: %s
+                        - 표현 톤: %s
+                        - 기능 및 특징: %s
+                        """,
                         request.getProductName(),
                         request.getCategoryName(),
                         request.getTone(),
